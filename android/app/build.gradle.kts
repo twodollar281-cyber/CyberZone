@@ -14,9 +14,14 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        val backendUrl = providers.gradleProperty("CYBERZONE_API_URL").orElse("").get()
+        buildConfigField("String", "CYBERZONE_API_URL", "\"${backendUrl}\"")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {
