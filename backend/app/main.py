@@ -5,7 +5,7 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="CyberZone AI API", version="0.1.0")
+app = FastAPI(title="CyberZone AI API", version="0.2.0")
 
 SYSTEM_PROMPT = """You are CyberZone AI, an Azerbaijani-first learning assistant.
 Help with all school subjects, Python and programming, and defensive cybersecurity education.
@@ -16,9 +16,15 @@ Only support cybersecurity work in owned, authorized, isolated labs. Refuse inst
 unauthorized access, credential theft, malware deployment, or harm; redirect to safe learning."""
 
 
+class HistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=12000)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     mode: Literal["both", "teach_first", "direct"] = "both"
+    history: list[HistoryMessage] = Field(default_factory=list, max_length=12)
 
 
 class ChatResponse(BaseModel):
@@ -38,10 +44,7 @@ async def chat(body: ChatRequest):
     model = os.getenv("AI_MODEL", "")
 
     if not base_url or not api_key or not model or api_key == "replace_me":
-        raise HTTPException(
-            status_code=503,
-            detail="AI provider is not configured. Set AI_BASE_URL, AI_API_KEY and AI_MODEL on the server.",
-        )
+        raise HTTPException(status_code=503, detail="AI provider is not configured on the server.")
 
     mode_instruction = {
         "both": "Give the answer first, followed by a step-by-step explanation.",
@@ -49,14 +52,11 @@ async def chat(body: ChatRequest):
         "direct": "Give a concise direct answer, adding explanation only where necessary.",
     }[body.mode]
 
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT + "\n" + mode_instruction},
-            {"role": "user", "content": body.message},
-        ],
-        "temperature": 0.3,
-    }
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + "\\n" + mode_instruction}]
+    messages.extend({"role": item.role, "content": item.content} for item in body.history)
+    messages.append({"role": "user", "content": body.message})
+
+    payload = {"model": model, "messages": messages, "temperature": 0.3}
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
