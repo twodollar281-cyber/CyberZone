@@ -27,8 +27,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Android debug APK
+        uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-      - name: Assemble debug APK
-        run: gradle assembleDebug
+          arguments: assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberZone-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
